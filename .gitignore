@@ -1,0 +1,20 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+# Dataset
+data/
+
+# Model checkpoints
+checkpoints/
+
+# Logs
+logs/
+runs/
+tensorboard/
+
+# macOS
+.DS_Store
+
+.continue
