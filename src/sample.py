@@ -25,6 +25,7 @@ model = DiffusionTransformer(
     embed_dim=cfg.embed_dim,
     num_heads=cfg.num_heads,
     num_layers=cfg.num_layers,
+    dropout=0.0,
 ).to(device)
 
 checkpoint = torch.load(
@@ -32,7 +33,7 @@ checkpoint = torch.load(
     map_location=device,
 )
 
-model.load_state_dict(checkpoint["model"])
+model.load_state_dict(checkpoint["ema"])
 model.eval()
 
 # --------------------------------------------------
@@ -42,6 +43,7 @@ model.eval()
 diffusion = Diffusion(
     DiffusionConfig(
         timesteps=cfg.timesteps,
+        beta_schedule=cfg.beta_schedule,
         device=device,
     )
 )
@@ -73,18 +75,11 @@ def sample():
             dtype=torch.long,
         )
 
-        pred_noise = model(x, t)
-
-        alpha = diffusion.alphas[step]
-        alpha_hat = diffusion.alpha_hat[step]
-        beta = diffusion.betas[step]
-
-        coef = (1.0 - alpha) / torch.sqrt(1.0 - alpha_hat)
-
-        x = (x - coef * pred_noise) / torch.sqrt(alpha)
-
-        if step > 0:
-            x = x + torch.sqrt(beta) * torch.randn_like(x)
+        x = diffusion.denoise_step(
+            model,
+            x,
+            t,
+        )
 
     return x
 

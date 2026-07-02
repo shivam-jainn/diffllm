@@ -50,14 +50,16 @@ class TimeEmbedding(nn.Module):
 
 
 class FeedForward(nn.Module):
-    def __init__(self, dim):
+    def __init__(self, dim, dropout=0.0):
 
         super().__init__()
 
         self.net = nn.Sequential(
             nn.Linear(dim, dim * 4),
             nn.GELU(),
+            nn.Dropout(dropout),
             nn.Linear(dim * 4, dim),
+            nn.Dropout(dropout),
         )
 
     def forward(self, x):
@@ -75,6 +77,7 @@ class MultiHeadAttention(nn.Module):
         self,
         dim,
         heads,
+        dropout=0.0,
     ):
 
         super().__init__()
@@ -95,6 +98,9 @@ class MultiHeadAttention(nn.Module):
             dim,
             dim,
         )
+
+        self.attn_drop = nn.Dropout(dropout)
+        self.resid_drop = nn.Dropout(dropout)
 
     def forward(self, x):
 
@@ -125,6 +131,7 @@ class MultiHeadAttention(nn.Module):
         ) / math.sqrt(self.head_dim)
 
         attn = scores.softmax(dim=-1)
+        attn = self.attn_drop(attn)
 
         out = attn @ v
 
@@ -133,7 +140,7 @@ class MultiHeadAttention(nn.Module):
             2,
         ).reshape(B, L, D)
 
-        return self.out(out)
+        return self.resid_drop(self.out(out))
 
 
 # ============================================================
@@ -147,6 +154,7 @@ class TransformerBlock(nn.Module):
         self,
         dim,
         heads,
+        dropout=0.0,
     ):
 
         super().__init__()
@@ -155,10 +163,11 @@ class TransformerBlock(nn.Module):
         self.attn = MultiHeadAttention(
             dim,
             heads,
+            dropout=dropout,
         )
 
         self.norm2 = nn.LayerNorm(dim)
-        self.ff = FeedForward(dim)
+        self.ff = FeedForward(dim, dropout=dropout)
 
     def forward(self, x):
 
@@ -187,6 +196,7 @@ class DiffusionTransformer(nn.Module):
         embed_dim,
         num_heads,
         num_layers,
+        dropout=0.0,
     ):
 
         super().__init__()
@@ -210,6 +220,7 @@ class DiffusionTransformer(nn.Module):
                 TransformerBlock(
                     embed_dim,
                     num_heads,
+                    dropout=dropout,
                 )
                 for _ in range(num_layers)
             ]
